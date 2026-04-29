@@ -42,11 +42,23 @@ autoinstall:
       grub_device: false
       type: disk
       id: disk-sda
+    # BIOS boot partition (1 MiB) so legacy GRUB can embed core.img on a GPT disk.
+    # Required to make the image bootable on BIOS/Legacy firmware (e.g. Hyper-V Gen 1)
+    # in addition to UEFI (Hyper-V Gen 2).
+    - device: disk-sda
+      size: 1048576
+      wipe: superblock
+      flag: bios_grub
+      number: 1
+      preserve: false
+      grub_device: false
+      type: partition
+      id: partition-bios
     - device: disk-sda
       size: 536870912
       wipe: superblock
       flag: boot
-      number: 1
+      number: 2
       preserve: false
       grub_device: true
       type: partition
@@ -60,7 +72,7 @@ autoinstall:
       size: -1
       wipe: superblock
       flag: ''
-      number: 2
+      number: 3
       preserve: false
       grub_device: false
       type: partition
@@ -81,6 +93,9 @@ autoinstall:
   apt:
     fallback: offline-install
   updates: 'all'
+  # Install BIOS GRUB packages so a hybrid BIOS+UEFI image can be produced.
+  packages:
+    - grub-pc-bin
   ssh:
     install-server: true
     allow-pw: true
@@ -105,6 +120,10 @@ autoinstall:
   # 5. Cleans up any packages that are no longer required
   # 6. Removes the cached list of packages
   late-commands:
+    # Install legacy BIOS GRUB into the MBR/bios_grub partition of /dev/sda so the
+    # image is bootable on both BIOS and UEFI firmware.
+    - curtin in-target --target=/target -- grub-install --target=i386-pc --recheck /dev/sda
+    - curtin in-target --target=/target -- update-grub
     - curtin in-target --target=/target -- swapoff -a
     - curtin in-target --target=/target -- rm -f /swap.img
     - curtin in-target --target=/target -- sed -ri '/\sswap\s/s/^#?/#/' /etc/fstab
