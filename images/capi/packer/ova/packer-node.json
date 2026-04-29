@@ -431,7 +431,7 @@
         "ENABLE_DISK_PACKING={{user `enable_disk_packing`}}"
       ],
       "execute_command": "if [[ \"${ENABLE_DISK_PACKING}\" == *\"true\"* ]]; then chmod +x {{ .Path }}; sudo {{ .Path }}; fi",
-      "script": "./packer/files/ova/scripts/optimize-disk.sh",
+      "script": "./hack/image-optimize-disk.sh",
       "type": "shell"
     },
     {

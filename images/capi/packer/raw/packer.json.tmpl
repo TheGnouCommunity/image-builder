@@ -116,6 +116,14 @@
       "user": "builder"
     },
     {
+      "environment_vars": [
+        "ENABLE_DISK_PACKING={{user `enable_disk_packing`}}"
+      ],
+      "execute_command": "if [[ \"${ENABLE_DISK_PACKING}\" == *\"true\"* ]]; then chmod +x {{ .Path }}; sudo {{ .Path }}; fi",
+      "script": "./hack/image-optimize-disk.sh",
+      "type": "shell"
+    },
+    {
       "arch": "{{user `goss_arch`}}",
       "format": "{{user `goss_format`}}",
       "format_options": "{{user `goss_format_options`}}",
@@ -168,6 +176,7 @@
     "disk_compression": "false",
     "disk_discard": "unmap",
     "disk_size": "6144",
+    "enable_disk_packing": "false",
     "existing_ansible_ssh_args": "{{env `ANSIBLE_SSH_ARGS`}}",
     "firmware": "",
     "format": "raw",
