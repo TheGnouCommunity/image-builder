@@ -20,7 +20,7 @@
 - name: Pin all installed packages with apt-mark
   ansible.builtin.shell: |
     set -o pipefail
-    dpkg-query -f '${binary:Package}\n' -W | xargs apt-mark hold
+    dpkg-query -W -f '${binary:Package} ${db:Status-Status}\n' | awk '$2 == "installed" { print $1 }' | xargs -r apt-mark hold
 
   args:
     executable: /bin/bash
