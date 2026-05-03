@@ -204,8 +204,7 @@
 
 - name: Truncate all remaining log files in /var/log
   ansible.builtin.shell: |
-    set -o pipefail
-    find /var/log -type f -iname '*.log' | xargs truncate -s 0
+    find /var/log -type f -iname '*.log' -exec truncate -s 0 {} +
   args:
     executable: /bin/bash
 
