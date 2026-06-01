@@ -130,7 +130,7 @@
 
 - name: Import kubeadm pull tasks
   ansible.builtin.import_tasks: kubeadmpull.yml
-  when: (kubernetes_source_type == "pkg" and not ecr) or ansible_facts['os_family'] == "Flatcar"
+  when: ((kubernetes_source_type == "pkg" and not ecr) or ansible_facts['os_family'] == "Flatcar") and (kubernetes_prepull_images | bool)
 
 - name: Import ECR pull tasks
   ansible.builtin.import_tasks: ecrpull.yml

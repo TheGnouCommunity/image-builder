@@ -36,6 +36,7 @@ kubernetes_additional_imgs:
   - etcd.tar
 
 kubernetes_load_additional_imgs: false
+kubernetes_prepull_images: true
 
 kubernetes_imgs: "{{ kubernetes_primary_imgs | union(kubernetes_additional_imgs) if kubernetes_load_additional_imgs | bool else kubernetes_primary_imgs }}"
 
