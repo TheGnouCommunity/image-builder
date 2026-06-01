@@ -1,0 +1,15 @@
+---
+# Cleanup profile:
+# - baremetal: keep generic kernel + firmware/microcode for broad hardware compatibility
+# - hyperv: switch to linux-image-virtual and allow firmware/microcode trimming
+cleanup_profile: "baremetal"
+
+# Optional explicit overrides (set to true/false). Keep null to use profile defaults.
+cleanup_use_virtual_kernel:
+cleanup_strip_firmware:
+
+cleanup_purge_buildchain: true
+cleanup_strip_locales: true
+cleanup_drop_preloaded_images: false
+cleanup_strip_docs: true
+cleanup_remove_runtime_binaries_from_usr_local: false
