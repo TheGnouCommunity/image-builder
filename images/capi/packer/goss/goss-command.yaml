@@ -152,11 +152,13 @@ command:
     timeout: 0
 {{end}}
 {{if eq .Vars.kubernetes_cni_source_type "pkg"}}
+{{if ne .Vars.kubernetes_prepull_images "false"}}
   crictl images | grep -v 'IMAGE ID' | awk '{print $1}' | awk -F'/' '{print $NF}' | sed 's/-{{ .Vars.arch }}//g' | sort:
     exit-status: 0
     stderr: []
     timeout: 0
     stdout: ["coredns", "etcd", "kube-apiserver", "kube-controller-manager", "kube-proxy", "kube-scheduler", "pause"]
+{{end}}
 {{end}}
 {{end}}
 {{if and (eq .Vars.kubernetes_source_type "http") (eq .Vars.kubernetes_cni_source_type "http") (not .Vars.kubernetes_load_additional_imgs)}}
