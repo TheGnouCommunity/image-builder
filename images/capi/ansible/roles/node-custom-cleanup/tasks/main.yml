@@ -1,0 +1,137 @@
+---
+- name: Cleanup | Validate profile
+  ansible.builtin.assert:
+    that:
+      - cleanup_profile in ['baremetal', 'hyperv']
+    fail_msg: "cleanup_profile must be 'baremetal' or 'hyperv'"
+
+- name: Cleanup | Resolve effective profile settings
+  ansible.builtin.set_fact:
+    cleanup_effective_use_virtual_kernel: "{{ cleanup_use_virtual_kernel if cleanup_use_virtual_kernel is not none else (cleanup_profile == 'hyperv') }}"
+    cleanup_effective_strip_firmware: "{{ cleanup_strip_firmware if cleanup_strip_firmware is not none else (cleanup_profile == 'hyperv') }}"
+
+- name: Cleanup | Hyper-V profile kernel tuning
+  when: cleanup_effective_use_virtual_kernel
+  block:
+    - name: Install linux-image-virtual + headers
+      ansible.builtin.apt:
+        name:
+          - linux-image-virtual
+          - linux-headers-virtual
+        state: present
+        update_cache: yes
+
+    - name: Purge generic meta and firmware packages (keep installed kernel image)
+      ansible.builtin.apt:
+        name:
+          - linux-generic
+          - linux-image-generic
+          - linux-headers-generic
+          - linux-firmware
+          - intel-microcode
+          - amd64-microcode
+        state: absent
+        purge: yes
+
+- name: Cleanup | Strip residual firmware blobs
+  when: cleanup_effective_strip_firmware
+  ansible.builtin.shell: |
+    rm -rf /usr/lib/firmware/{amdgpu,nvidia,radeon,mellanox,qcom,netronome,bnx2,bnx2x,liquidio,qed,intel/ice,intel/i915,brcm,ath10k,ath11k,ath12k,iwlwifi,rtl_*,rtw88,rtw89,mediatek,mrvl} 2>/dev/null || true
+  changed_when: true
+
+- name: Cleanup | Purge build toolchain (gcc, llvm, kernel headers)
+  when: cleanup_purge_buildchain
+  ansible.builtin.apt:
+    name:
+      - gcc-13
+      - g++-13
+      - cpp-13
+      - libgcc-13-dev
+      - libstdc++-13-dev
+      - libclang-18*
+      - libllvm18
+      - llvm-18*
+      - linux-libc-dev
+      - 'linux-headers-*'
+    state: absent
+    purge: yes
+    autoremove: yes
+  ignore_errors: yes
+
+- name: Cleanup | Drop docs, man, info, locales (keep en/en_US)
+  when: cleanup_strip_docs
+  ansible.builtin.shell: |
+    set -e
+    rm -rf /usr/share/doc/* /usr/share/man/* /usr/share/info/*
+    # Keep only english locale
+    find /usr/share/locale -mindepth 1 -maxdepth 1 -type d ! -name 'en' ! -name 'en_US' ! -name 'en_GB' ! -name 'locale.alias' -exec rm -rf {} +
+    # Configure dpkg/apt so re-installs do not bring docs/locales back
+    install -d /etc/dpkg/dpkg.cfg.d
+    cat > /etc/dpkg/dpkg.cfg.d/01_nodoc <<'EOF'
+    path-exclude /usr/share/doc/*
+    path-include /usr/share/doc/*/copyright
+    path-exclude /usr/share/man/*
+    path-exclude /usr/share/info/*
+    path-exclude /usr/share/locale/*
+    path-include /usr/share/locale/en*
+    path-include /usr/share/locale/locale.alias
+    EOF
+  changed_when: true
+
+- name: Cleanup | Drop preloaded container images (will be pulled at runtime)
+  when: cleanup_drop_preloaded_images
+  ansible.builtin.shell: |
+    set -e
+    systemctl stop containerd 2>/dev/null || true
+    rm -rf /var/lib/containerd/io.containerd.content.v1.content/* /var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/* /var/lib/containerd/io.containerd.metadata.v1.bolt/* /var/lib/containerd/tmpmounts/*
+  changed_when: true
+
+- name: Cleanup | Remove duplicate binaries from /usr/local/bin (keep apt-managed in /usr/bin)
+  when: cleanup_remove_runtime_binaries_from_usr_local
+  ansible.builtin.file:
+    path: "/usr/local/bin/{{ item }}"
+    state: absent
+  loop:
+    - containerd
+    - containerd-shim-runc-v2
+    - containerd-stress
+    - ctr
+    - crictl
+    - runc
+
+- name: Cleanup | apt cleanup
+  ansible.builtin.shell: |
+    apt-get clean
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
+    rm -rf /var/cache/debconf/*-old
+  changed_when: true
+
+- name: Cleanup | Trim journals, tmp, snap residue
+  ansible.builtin.shell: |
+    journalctl --rotate || true
+    journalctl --vacuum-time=1s || true
+    rm -rf /var/log/*
+    rm -rf /var/lib/snapd /root/snap /home/*/snap 2>/dev/null || true
+    rm -rf /var/lib/cloud/instances/* /var/lib/cloud/instance
+  changed_when: true
+
+- name: Cleanup | Validate boot artifacts remain present
+  ansible.builtin.shell: |
+    set -e
+    if ! ls /boot/vmlinuz* >/dev/null 2>&1; then
+      echo "No kernel image found under /boot"
+      exit 1
+    fi
+    if ! ls /boot/initrd* >/dev/null 2>&1; then
+      echo "No initrd found under /boot"
+      exit 1
+    fi
+    if [ ! -f /boot/grub/grub.cfg ]; then
+      echo "Missing /boot/grub/grub.cfg"
+      exit 1
+    fi
+    if [ "$(grep -c '^menuentry ' /boot/grub/grub.cfg || true)" -lt 1 ]; then
+      echo "No GRUB menuentry found"
+      exit 1
+    fi
+  changed_when: false
