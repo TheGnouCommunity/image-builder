@@ -102,6 +102,7 @@ kubernetes_rpm_version: ""
 kubernetes_deb_version: ""
 kubernetes_cni_deb_version: ""
 kubernetes_cni_rpm_version: ""
+kubernetes_prepull_images: true
 # When k8s and k8s cni source is http
 kubernetes_load_additional_imgs: false
 block_nouveau_loading: false
