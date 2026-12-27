@@ -96,9 +96,12 @@ autoinstall:
   apt:
     fallback: offline-install
   updates: 'all'
-  # Install BIOS GRUB packages so a hybrid BIOS+UEFI image can be produced.
+  # grub-pc-bin: BIOS GRUB, so a hybrid BIOS+UEFI image can be produced.
+  # python3-debian: the ubuntu-server-minimal source does not include it, and the Ansible deb822_repository module
+  # that adds the Kubernetes apt repository needs it on the guest.
   packages:
     - grub-pc-bin
+    - python3-debian
   ssh:
     install-server: true
     allow-pw: true
