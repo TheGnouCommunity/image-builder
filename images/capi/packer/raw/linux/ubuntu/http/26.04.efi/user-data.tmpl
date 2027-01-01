@@ -42,11 +42,23 @@ autoinstall:
       grub_device: false
       type: disk
       id: disk-sda
+    # BIOS boot partition (1 MiB) so legacy GRUB can embed core.img on a GPT disk.
+    # Required to make the image bootable on BIOS/Legacy firmware (e.g. Hyper-V Gen 1)
+    # in addition to UEFI (Hyper-V Gen 2).
+    - device: disk-sda
+      size: 1048576
+      wipe: superblock
+      flag: bios_grub
+      number: 1
+      preserve: false
+      grub_device: false
+      type: partition
+      id: partition-bios
     - device: disk-sda
       size: 536870912
       wipe: superblock
       flag: boot
-      number: 1
+      number: 2
       preserve: false
       grub_device: true
       type: partition
@@ -60,7 +72,7 @@ autoinstall:
       size: -1
       wipe: superblock
       flag: ''
-      number: 2
+      number: 3
       preserve: false
       grub_device: false
       type: partition
@@ -78,9 +90,18 @@ autoinstall:
       device: format-0
       type: mount
       id: mount-0
+  source:
+    id: ubuntu-server-minimal
+    search_drivers: false
   apt:
     fallback: offline-install
   updates: 'all'
+  # grub-pc-bin: BIOS GRUB, so a hybrid BIOS+UEFI image can be produced.
+  # python3-debian: the ubuntu-server-minimal source does not include it, and the Ansible deb822_repository module
+  # that adds the Kubernetes apt repository needs it on the guest.
+  packages:
+    - grub-pc-bin
+    - python3-debian
   ssh:
     install-server: true
     allow-pw: true
@@ -105,6 +126,18 @@ autoinstall:
   # 5. Cleans up any packages that are no longer required
   # 6. Removes the cached list of packages
   late-commands:
+    # dracut builds the initramfs on a QEMU VM and leaves out the Hyper-V disk driver, without which a Hyper-V VM does
+    # not find its root disk. The setting also applies to the initramfs of kernels installed later in the build.
+    - mkdir -p /target/etc/dracut.conf.d
+    - echo 'add_drivers+=" hv_vmbus hv_storvsc hv_netvsc "' > /target/etc/dracut.conf.d/90-hyperv.conf
+    # The network modules of dracut start DHCP on every interface and it stays on after the boot: a node would then
+    # register with the address of its provisioning interface.
+    - echo 'omit_dracutmodules+=" net-lib systemd-networkd dyn-netconf "' > /target/etc/dracut.conf.d/91-no-network.conf
+    - curtin in-target --target=/target -- dracut --force --regenerate-all
+    # Install legacy BIOS GRUB into the MBR/bios_grub partition of /dev/sda so the
+    # image is bootable on both BIOS and UEFI firmware.
+    - curtin in-target --target=/target -- grub-install --target=i386-pc --recheck /dev/sda
+    - curtin in-target --target=/target -- update-grub
     - curtin in-target --target=/target -- swapoff -a
     - curtin in-target --target=/target -- rm -f /swap.img
     - curtin in-target --target=/target -- sed -ri '/\sswap\s/s/^#?/#/' /etc/fstab
