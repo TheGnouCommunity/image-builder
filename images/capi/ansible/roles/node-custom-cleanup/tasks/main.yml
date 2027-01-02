@@ -13,11 +13,16 @@
 - name: Cleanup | Hyper-V profile kernel tuning
   when: cleanup_effective_use_virtual_kernel
   block:
+    # Ubuntu 24.04 stays on the HWE kernel that its autoinstall sets: linux-image-virtual is the 6.8 kernel there.
+    - name: Select the kernel flavour suffix
+      ansible.builtin.set_fact:
+        cleanup_kernel_suffix: "{{ '-hwe-24.04' if ansible_facts['distribution_version'] == '24.04' else '' }}"
+
     - name: Install linux-image-virtual + headers
       ansible.builtin.apt:
         name:
-          - linux-image-virtual
-          - linux-headers-virtual
+          - "linux-image-virtual{{ cleanup_kernel_suffix }}"
+          - "linux-headers-virtual{{ cleanup_kernel_suffix }}"
         state: present
         update_cache: yes
 
@@ -27,6 +32,9 @@
           - linux-generic
           - linux-image-generic
           - linux-headers-generic
+          - "linux-generic{{ cleanup_kernel_suffix }}"
+          - "linux-image-generic{{ cleanup_kernel_suffix }}"
+          - "linux-headers-generic{{ cleanup_kernel_suffix }}"
           - linux-firmware
           - intel-microcode
           - amd64-microcode
@@ -110,7 +118,9 @@
   ansible.builtin.shell: |
     journalctl --rotate || true
     journalctl --vacuum-time=1s || true
-    rm -rf /var/log/*
+    # auditd does not create its log directory, and does not start without it.
+    find /var/log -mindepth 1 -maxdepth 1 ! -name audit -exec rm -rf {} +
+    rm -rf /var/log/audit/*
     rm -rf /var/lib/snapd /root/snap /home/*/snap 2>/dev/null || true
     rm -rf /var/lib/cloud/instances/* /var/lib/cloud/instance
   changed_when: true
