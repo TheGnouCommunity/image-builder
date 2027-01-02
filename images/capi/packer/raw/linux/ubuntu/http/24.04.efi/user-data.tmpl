@@ -96,6 +96,10 @@ autoinstall:
   apt:
     fallback: offline-install
   updates: 'all'
+  # The CephFS client of the 6.8 kernel returns zeros for files with unwritten ranges, and an edit of such a file
+  # destroys the data around it. The HWE kernel does not have the problem.
+  kernel:
+    package: linux-image-generic-hwe-24.04
   # grub-pc-bin: BIOS GRUB, so a hybrid BIOS+UEFI image can be produced.
   # python3-debian: the ubuntu-server-minimal source does not include it, and the Ansible deb822_repository module
   # that adds the Kubernetes apt repository needs it on the guest.
