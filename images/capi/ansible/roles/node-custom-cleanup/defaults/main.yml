@@ -1,7 +1,7 @@
 ---
 # Cleanup profile:
 # - baremetal: keep generic kernel + firmware/microcode for broad hardware compatibility
-# - hyperv: switch to linux-image-virtual and allow firmware/microcode trimming
+# - hyperv: switch to linux-image-virtual (linux-image-virtual-hwe-24.04 on Ubuntu 24.04) and allow firmware/microcode trimming
 cleanup_profile: "baremetal"
 
 # Optional explicit overrides (set to true/false). Keep null to use profile defaults.
